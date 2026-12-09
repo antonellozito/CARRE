@@ -471,9 +471,3 @@
       lf = set_lf
       return
       end subroutine getset
-
-! Movie files of b2plot, none in Carre2
-      subroutine mvf_close
-      implicit none
-      return
-      end subroutine mvf_close
