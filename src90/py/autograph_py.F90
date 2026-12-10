@@ -222,13 +222,8 @@
       character*256 line
       integer i
       i = index(text,'$')
-      if (i.eq.0) then
-        line = text
-      else if (i.eq.1) then
-        line = ' '
-      else
-        line = text(1:i-1)
-      end if
+      line = text
+      if (i.gt.0) line = text(1:i-1)
       return
       end function agpy_text
 
