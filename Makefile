@@ -191,6 +191,13 @@ $(warning Carre2 graphics are turned off as NCARG_ROOT is not defined.)
 endif
 all: ${OBJDIR}/.nox
 endif
+# Inside SOLPS-ITER, also carre.exe with the Python graphics (lib/python)
+# in python/: the NCAR replacement of B2.5, its message channel and the
+# Autograph of Carre2 instead of NCAR Graphics
+ifneq ($(and ${SOLPS_CPP},$(wildcard ${B2SRC}/b2plot/py/ncar_py.F)),)
+PYOBJS = ${OBJDIR}/autograph_py.o ${OBJDIR}/ncar_py.o ${OBJDIR}/b2mod_b2plot_py.o ${OBJDIR}/b2mod_graphics.o
+all: ${OBJDIR}/python/${PROG}
+endif
 ifdef SOLPS_CPP
 all: ${OBJDIR}/${PROG_TRA} ${OBJDIR}/${PROG_FCRR}
 endif
@@ -233,6 +240,13 @@ ifneq (${MOD},o)
 endif
 endif
 
+# Autograph of the Python graphics (outside the source lists: never in
+# libcarre.a or libgcarre.a)
+${OBJDIR}/autograph_py.o: ${SRCDIR}/py/autograph_py.F90
+	@- /bin/rm -f ${OBJDIR}/autograph_py.f90 ${OBJDIR}/autograph_py.o ${OBJDIR}/autograph_py.${MOD}
+	${CPP} ${DEFINES} -P -C ${INCLUDE} $< ${OBJDIR}/autograph_py.f90
+	$(COMPILE) $(INCLUDE) -o ${OBJDIR}/autograph_py.o ${OBJDIR}/autograph_py.f90
+
 ifneq (${MOD},o)
 $(OBJDIR)/%.${MOD}: $(OBJDIR)/%.o
 	@true
@@ -257,6 +271,12 @@ ${OBJDIR}/${PROG} ${OBJDIR}/.nox: ${OBJDIR}/carre.o ${OBJDIR}/libcarre.a ${OBJDI
 	${FC} $(FFLAGS) ${FFLAGSEXTRA} -o ${OBJDIR}/${PROG} ${OBJDIR}/carre.o ${OBJDIR}/libcarre.a ${OBJDIR}/bidon.o ${LDLIBS} $(LDFLAGS) $(LDEXTRA) ${USOLLIBS}
 	touch ${OBJDIR}/.nox
 endif
+
+# without the NCAR libraries, which LDFLAGS holds
+${OBJDIR}/python/${PROG}: private LD_NCARG =
+${OBJDIR}/python/${PROG}: ${OBJDIR}/carre.o ${OBJDIR}/libcarre.a ${PYOBJS} ${OBJDIR}/libgcarre.a ${OBJDIR}/libb25.a $(MAKES)
+	@mkdir -p ${OBJDIR}/python
+	${FC} $(FFLAGS) ${FFLAGSEXTRA} -o $@ ${OBJDIR}/carre.o ${OBJDIR}/libcarre.a ${PYOBJS} ${OBJDIR}/libgcarre.a ${OBJDIR}/libb25.a ${LDLIBS} $(LDFLAGS) $(LDEXTRA) ${USOLLIBS}
 
 ${OBJDIR}/${PROG_TRA}: ${OBJDIR}/tradui.o ${OBJDIR}/bidon.o ${OBJDIR}/libcarre.a ${OBJDIR}/libb25.a $(MAKES)
 	rm -f ${OBJDIR}/${PROG_TRA} 2> /dev/null; \
@@ -290,7 +310,7 @@ endif
 	ranlib $@
 
 clean:
-	rm -rf ${OBJDIR}/*.o ${OBJDIR}/*.f ${OBJDIR}/*.f90 ${OBJDIR}/*.mod ${OBJDIR}/libcarre.a ${OBJDIR}/libgcarre.a ${OBJDIR}/libb25.a ${OBJDIR}/${PROG} ${OBJDIR}/${PROG_TRA} ${OBJDIR}/${PROG_FCRR} ${SRCDIR}/include/git_version_Carre.h ${OBJDIR}/dependencies* ${OBJDIR}/LISTOBJ ${SRCDIR}/b25_links/*.*
+	rm -rf ${OBJDIR}/*.o ${OBJDIR}/*.f ${OBJDIR}/*.f90 ${OBJDIR}/*.mod ${OBJDIR}/libcarre.a ${OBJDIR}/libgcarre.a ${OBJDIR}/libb25.a ${OBJDIR}/${PROG} ${OBJDIR}/${PROG_TRA} ${OBJDIR}/${PROG_FCRR} ${SRCDIR}/include/git_version_Carre.h ${OBJDIR}/dependencies* ${OBJDIR}/LISTOBJ ${SRCDIR}/b25_links/*.* ${OBJDIR}/python
 
 neat:
 	rm -rf ${OBJDIR}/*.o ${OBJDIR}/*.f
@@ -480,6 +500,13 @@ ${OBJDIR}/b2mod_b2cmfs.${MOD}: ${B2SRC}/modules/b2mod_b2cmfs.F
 	@rm -f ${OBJDIR}/b2mod_b2cmfs.${MOD}
 	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/b2mod_b2cmfs.o ${OBJDIR}/b2mod_b2cmfs.f
 
+${OBJDIR}/b2mod_b2plot_py.${MOD}: ${B2SRC}/modules/b2mod_b2plot_py.F ${OBJDIR}/b2mod_types.${MOD} ${OBJDIR}/b2mod_graphics.${MOD}
+	@mkdir -p ${SRCDIR}/b25_links/
+	ln -sf ${B2SRC}/modules/b2mod_b2plot_py.F ${SRCDIR}/b25_links/
+	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/b2mod_b2plot_py.F ${OBJDIR}/b2mod_b2plot_py.f
+	@rm -f ${OBJDIR}/b2mod_b2plot_py.${MOD}
+	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/b2mod_b2plot_py.o ${OBJDIR}/b2mod_b2plot_py.f
+
 ${OBJDIR}/b2mod_cellhelper.${MOD}: ${B2SRC}/ids/b2mod_cellhelper.F90 ${OBJDIR}/b2mod_types.${MOD}
 	@mkdir -p ${SRCDIR}/b25_links/
 	ln -sf ${B2SRC}/ids/b2mod_cellhelper.F90 ${SRCDIR}/b25_links/
@@ -536,6 +563,13 @@ ${OBJDIR}/b2mod_geometry.${MOD}: ${B2SRC}/ids/b2mod_geometry.F90 ${OBJDIR}/b2mod
 	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/b2mod_geometry.F90 ${OBJDIR}/b2mod_geometry.f90
 	@rm -f ${OBJDIR}/b2mod_geometry.${MOD}
 	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/b2mod_geometry.o ${OBJDIR}/b2mod_geometry.f90
+
+${OBJDIR}/b2mod_graphics.${MOD}: ${B2SRC}/modules/b2mod_graphics.F ${OBJDIR}/b2mod_types.${MOD}
+	@mkdir -p ${SRCDIR}/b25_links/
+	ln -sf ${B2SRC}/modules/b2mod_graphics.F ${SRCDIR}/b25_links/
+	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/b2mod_graphics.F ${OBJDIR}/b2mod_graphics.f
+	@rm -f ${OBJDIR}/b2mod_graphics.${MOD}
+	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/b2mod_graphics.o ${OBJDIR}/b2mod_graphics.f
 
 ${OBJDIR}/b2mod_grid_mapping.${MOD}: ${B2SRC}/ids/b2mod_grid_mapping.F90 ${OBJDIR}/b2mod_connectivity.${MOD} ${OBJDIR}/b2mod_types.${MOD}
 	@mkdir -p ${SRCDIR}/b25_links/
@@ -662,7 +696,8 @@ B2MODS_DUAL = b2mod_ad b2mod_b2cmfs b2mod_cellhelper b2mod_connectivity \
 	b2mod_constants b2mod_geo b2mod_geo2 b2mod_geo_corner b2mod_geometry \
 	b2mod_grid_mapping b2mod_indirect b2mod_ipmain b2mod_lwimai b2mod_lwmain \
 	b2mod_math b2mod_openmp b2mod_stack b2mod_switches b2mod_subsys \
-	b2mod_types b2mod_version b2mod_xerset b2us_debug b2us_geo b2us_map
+	b2mod_types b2mod_version b2mod_xerset b2us_debug b2us_geo b2us_map \
+	b2mod_b2plot_py b2mod_graphics
 $(B2MODS_DUAL:%=${OBJDIR}/%.o): ${OBJDIR}/%.o: ${OBJDIR}/%.${MOD} ;
 else
 
@@ -679,6 +714,12 @@ ${OBJDIR}/b2mod_b2cmfs.o: ${B2SRC}/modules/b2mod_b2cmfs.F
 	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/b2mod_b2cmfs.F ${OBJDIR}/b2mod_b2cmfs.f
 	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/b2mod_b2cmfs.o ${OBJDIR}/b2mod_b2cmfs.f
 	@touch ${OBJDIR}/b2mod_b2cmfs.${MOD}
+
+${OBJDIR}/b2mod_b2plot_py.o: ${B2SRC}/modules/b2mod_b2plot_py.F ${OBJDIR}/b2mod_types.${MOD} ${OBJDIR}/b2mod_graphics.${MOD}
+	@mkdir -p ${SRCDIR}/b25_links/
+	ln -sf ${B2SRC}/modules/b2mod_b2plot_py.F ${SRCDIR}/b25_links/
+	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/b2mod_b2plot_py.F ${OBJDIR}/b2mod_b2plot_py.f
+	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/b2mod_b2plot_py.o ${OBJDIR}/b2mod_b2plot_py.f
 
 ${OBJDIR}/b2mod_cellhelper.o: ${B2SRC}/ids/b2mod_cellhelper.F90 ${OBJDIR}/b2mod_types.${MOD}
 	@mkdir -p ${SRCDIR}/b25_links/
@@ -728,6 +769,12 @@ ${OBJDIR}/b2mod_geometry.o: ${B2SRC}/ids/b2mod_geometry.F90 ${OBJDIR}/b2mod_ad.$
 	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/b2mod_geometry.F90 ${OBJDIR}/b2mod_geometry.f90
 	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/b2mod_geometry.o ${OBJDIR}/b2mod_geometry.f90
 	@touch ${OBJDIR}/b2mod_geometry.${MOD}
+
+${OBJDIR}/b2mod_graphics.o: ${B2SRC}/modules/b2mod_graphics.F ${OBJDIR}/b2mod_types.${MOD}
+	@mkdir -p ${SRCDIR}/b25_links/
+	ln -sf ${B2SRC}/modules/b2mod_graphics.F ${SRCDIR}/b25_links/
+	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/b2mod_graphics.F ${OBJDIR}/b2mod_graphics.f
+	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/b2mod_graphics.o ${OBJDIR}/b2mod_graphics.f
 
 ${OBJDIR}/b2mod_grid_mapping.o: ${B2SRC}/ids/b2mod_grid_mapping.F90 ${OBJDIR}/b2mod_connectivity.${MOD} ${OBJDIR}/b2mod_types.${MOD}
 	@mkdir -p ${SRCDIR}/b25_links/
@@ -931,6 +978,12 @@ ${OBJDIR}/nagsubst.o: ${B2SRC}/utility/nagsubst.F ${OBJDIR}/b2mod_subsys.${MOD}
 	ln -sf ${B2SRC}/utility/nagsubst.F ${SRCDIR}/b25_links/
 	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/nagsubst.F ${OBJDIR}/nagsubst.f
 	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/nagsubst.o ${OBJDIR}/nagsubst.f
+
+${OBJDIR}/ncar_py.o: ${B2SRC}/b2plot/py/ncar_py.F ${OBJDIR}/b2mod_b2plot_py.${MOD} ${OBJDIR}/b2mod_subsys.${MOD} ${OBJDIR}/b2mod_types.${MOD}
+	@mkdir -p ${SRCDIR}/b25_links/
+	ln -sf ${B2SRC}/b2plot/py/ncar_py.F ${SRCDIR}/b25_links/
+	${CPP} ${DEFINES} -P -C ${INCLUDE} ${B2INCLUDE} ${SRCDIR}/b25_links/ncar_py.F ${OBJDIR}/ncar_py.f
+	$(COMPILE) $(INCLUDE) $(B2INCLUDE) -o ${OBJDIR}/ncar_py.o ${OBJDIR}/ncar_py.f
 
 ${OBJDIR}/open_file.o: ${B2SRC}/utility/open_file.F
 	@mkdir -p ${SRCDIR}/b25_links/
